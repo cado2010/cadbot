@@ -50,6 +50,46 @@ async def test_face_then_speech(harness: AgentHarness) -> None:
     assert_history_valid(harness.agent.session.messages)
 
 
+async def test_end_turn_skips_the_extra_request(harness: AgentHarness) -> None:
+    """speak(end_turn=true): no request just to let Claude finish; the result is sent with
+    the next event, ahead of it, so the history stays valid."""
+    harness.client.script = [
+        reply(tool_use("set_face", expression="happy"),
+              tool_use("speak", text="Hi there!", end_turn=True)),
+    ]
+    await harness.agent.handle(utterance("hello cadbot"))
+    assert harness.spoken_texts == ["Hi there!"]
+    assert len(harness.client.requests) == 1
+    assert not harness.agent.busy
+
+    harness.client.script = [reply()]
+    await harness.agent.handle(utterance("thanks"))
+    last = harness.client.requests[-1]["messages"][-1]
+    kinds = [b["type"] for b in last["content"]]
+    assert kinds[:2] == ["tool_result", "tool_result"] and kinds[-1] == "text"
+    assert '"thanks"' in last["content"][-1]["text"]
+    assert_history_valid(harness.agent.session.messages)
+
+
+@pytest.mark.parametrize("end_turn", [False, None])
+async def test_without_end_turn_claude_gets_the_result(harness: AgentHarness,
+                                                       end_turn: bool | None) -> None:
+    args = {} if end_turn is None else {"end_turn": end_turn}
+    harness.client.script = [reply(tool_use("speak", text="Hi.", **args)), reply()]
+    await harness.agent.handle(utterance("hello"))
+    assert len(harness.client.requests) == 2
+
+
+async def test_end_turn_is_not_honoured_when_a_tool_failed(harness: AgentHarness) -> None:
+    harness.client.script = [
+        reply(tool_use("set_face", expression="no-such-face"),
+              tool_use("speak", text="Hi.", end_turn=True)),
+        reply(),
+    ]
+    await harness.agent.handle(utterance("hello"))
+    assert len(harness.client.requests) == 2  # Claude hears about the failure
+
+
 async def test_first_request_carries_utterance_and_time(harness: AgentHarness) -> None:
     harness.client.script = [reply()]
     await harness.agent.handle(utterance("what time is it"))

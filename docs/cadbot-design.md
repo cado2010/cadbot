@@ -746,7 +746,7 @@ async def on_event(event):          # observation, utterance, timer, email, inte
 | Tool | Runs where | What it does |
 | --- | --- | --- |
 | `web_search`, `web_fetch` | Anthropic (server tools) | Live search and page reading; no local code |
-| `speak(text, lang)` / `stop_speaking` | Pi | Piper speech in the chosen language voice |
+| `speak(text, lang, end_turn?)` / `stop_speaking` | Pi | Piper speech in the chosen language voice. `end_turn: true` (Claude's choice, the usual case) means this is the last thing Claude does this turn: if it was fully heard and nothing failed, the results go into the history and reach Claude with the next event, instead of a request made only so Claude can end its turn. Saves a request per turn and frees cadbot for the next thing said |
 | `set_listening(on)` / `set_watch_interval(s)` | Pi | Claude controls how often it looks and listens |
 | `remember_person` / `update_person` / `forget_person` | Pi | Enrols or drops a person: face embeddings, thumbnail, name and note |
 | `list_calendar`, `create_event` | Google | Reads or adds events, any account |
@@ -1327,7 +1327,7 @@ A DHCP reservation in the router keeps that address fixed.
   | whisper | Turning the speech into words on the Pi | The Pi uses `base.en` (set in the `platforms: pi:` section of `config.yaml`); `tiny.en` is faster still but makes more mistakes. `selftest --offline` times every downloaded model on the machine. Face analysis already pauses while Whisper runs |
   | to Claude | Waiting before the request is sent | Should be about 0 |
   | first reply | Until Claude starts answering (network plus thinking) | `agent.effort: low` is already the fastest. The connection to the API stays open for 2 minutes between requests, so only the first turn after a long pause pays for a new handshake. Several seconds here means the network stalled: check the Wi-Fi, and try `sudo iw wlan0 set power_save off` |
-  | speak | Until Claude has finished writing the speak call | Shorter replies help |
+  | speak | Until Claude has finished writing the speak call | Shorter replies help. Before searches and other slow work Claude says a few words first ("Let me check."), so on those turns this is the filler, not the answer |
   | voice | Piper making the first sentence | Short first sentences start sooner |
 
   Before all of that, cadbot waits `audio.end_silence_ms` (700 ms) of silence to know you've finished; lower it to answer sooner, at the risk of cutting people off mid-pause.

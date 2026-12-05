@@ -211,6 +211,8 @@ class Agent:
                     self.session.add_user(executor.finished_results(tool_uses))
                     raise
                 self.session.add_user(results)
+                if _claude_ended_turn(tool_uses, results):
+                    return  # results stay in history, ahead of the next event
             log.warning("stopped after %d tool rounds", self.cfg.max_tool_rounds)
         except ClaudeFailure as failure:
             await self._report_failure(failure, event)
@@ -304,6 +306,20 @@ class Agent:
         if kind not in (ErrorKind.OFFLINE, ErrorKind.TIMEOUT):
             self.face.set("sad" if kind in NEEDS_OWNER else "confused", 0.6)
         await self.canned.play(key)
+
+
+def _claude_ended_turn(tool_uses: list[Any], results: list[dict[str, Any]]) -> bool:
+    """Claude marked a speak call end_turn=true, it was fully heard, and nothing failed.
+
+    Claude makes the decision; this only honours it. The results are recorded in the
+    history and reach Claude with the next event, so nothing is lost, but no extra
+    request is made just to let Claude end its turn.
+    """
+    by_id = {r["tool_use_id"]: r for r in results}
+    if any(r.get("is_error") for r in results):
+        return False
+    return any(b.name == "speak" and (b.input or {}).get("end_turn") is True
+               and by_id.get(b.id, {}).get("content") == "Spoken." for b in tool_uses)
 
 
 def _log_timing(turn: TurnState) -> None:

@@ -121,4 +121,6 @@ platforms:
     stt:
       device: cpu
       model: base.en        # small.en is too slow on the Pi's CPU (~3x real time)
+    audio:
+      end_silence_ms: 500   # answer 0.2 s sooner; raise it if cadbot cuts you off mid-pause
   fake: {}

@@ -55,6 +55,12 @@ TOOL = Tool(
             "text": {"type": "string", "description": "What to say, as plain speech."},
             "lang": {"type": "string",
                      "description": "Language code of the text, e.g. 'en'. Defaults to 'en'."},
+            "end_turn": {
+                "type": "boolean",
+                "description": (
+                    "true if this is the last thing you'll do this turn (the usual case): "
+                    "the result isn't sent back to you, so the turn ends sooner and costs "
+                    "less. Leave false if you'll call more tools after speaking.")},
         },
         "required": ["text"],
         "additionalProperties": False,
