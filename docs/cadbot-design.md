@@ -1163,18 +1163,105 @@ Hardware on the PC: a USB webcam, a microphone and **headphones** (to avoid echo
 
 ### 3. Raspberry Pi 5
 
-1. **Flash the OS.** Raspberry Pi Imager → Raspberry Pi OS (64-bit, Bookworm or later). In the Imager's settings: hostname `cadbot`, your user, Wi-Fi, SSH with your public key, time zone.
-2. **Update and boot from the SSD.** `sudo apt update && sudo apt full-upgrade`, then `sudo rpi-eeprom-update -a`. Copy the system to the USB NVMe drive (Imager or SD Card Copier), set USB boot first with `sudo raspi-config` → Advanced → Boot order, and reboot without the microSD.
-3. **Enable interfaces.** `sudo raspi-config` → Interface options → Serial port: login shell **off**, hardware **on** (for the LD2410C on `/dev/serial0`). GPIO needs nothing extra; `gpiozero` uses the `lgpio` backend on the Pi 5.
-4. **Connect the display.** Display-D: micro-HDMI to HDMI from the Pi's HDMI0 port, and USB-C "Touch&Power" to a Pi USB port; then turn it to portrait in Screen Configuration and, if needed, map touch to it (see Face display). Touch Display 2: follow its install guide for the Pi 5 ribbon cable and power wires, and keep its native portrait orientation. Either way, mount the display upright and check touch works on the desktop before working over SSH.
-5. **Audio.** Plug in the speakerphone and make it the default input and output (`wpctl status`, then `wpctl set-default <id>`). Test with `arecord -d 3 test.wav && aplay test.wav`.
-6. **Camera.** Plug the Arducam into a blue USB 3 port. Check it with `v4l2-ctl --list-devices` and `v4l2-ctl --list-formats-ext` (look for MJPG 1280×720).
-7. **Run the setup script.** Clone the repo, then `sudo ./deploy/setup-pi.sh`: it installs system packages and uv, and creates the `cadbot` user, the folders, the systemd service and the update timer.
-8. **Add secrets.** Put `ANTHROPIC_API_KEY` and the other keys in `/etc/cadbot/secrets.env`.
-9. **Turn on automatic updates** with `sudo systemctl enable --now cadbot-updater.timer`. It checks GitHub Releases every 15 minutes and installs new verified versions. Push a version tag to release.
-10. **Web logins.** If `playwright install chromium` isn't supported on the OS version, install `chromium` from apt and point Playwright at it with `executable_path`.
+Nothing is built on Windows and copied over. The Pi clones the repo from GitHub, and uv installs Python 3.14 and every package there, as on the PC. Every package has a prebuilt 64-bit ARM (aarch64) wheel in `uv.lock`, including CTranslate2, ONNX Runtime, OpenCV, Piper, pygame-ce and NumPy, so nothing is compiled.
 
-System packages (installed by `setup-pi.sh`, plus a few for the app): `git curl libportaudio2 v4l-utils libgl1 libatlas-base-dev chromium`.
+**Working on the Pi.** Work from the Windows PC over SSH (a terminal, or VS Code Remote-SSH); the 5-inch screen then shows only cadbot. A big monitor is only useful for the first boot, and even that can be skipped by setting Wi-Fi and SSH in Raspberry Pi Imager.
+
+- *Two screens at once.* The Display-D uses HDMI, so a big monitor needs the Pi 5's second micro-HDMI port and a second micro-HDMI to HDMI cable. (The Touch Display 2 uses the DSI ribbon instead, so it never takes an HDMI port.) With both connected, `face.screen: auto` puts the face on the smaller screen; see Face display.
+- *Don't swap screens while cadbot runs.* It picks its screen at start-up and won't move to one plugged in later; restart it after changing screens.
+
+**Finding the Pi on the network.** Raspberry Pi OS announces its hostname over mDNS (Avahi), and Windows 10 and 11 resolve `.local` names, so `ssh <user>@cadbot.local` works with no DNS setup when the PC and the Pi are on the same network. Test with `ping cadbot.local`. If it fails (some routers, mesh systems, guest networks and VPNs block mDNS), use the Pi's IP address instead. Find it in one of these places:
+
+- the router's list of connected devices;
+- `hostname -I` on the Pi;
+- `arp -a` on the PC: Raspberry Pi network chips start `2c:cf:67`, `d8:3a:dd` or `88:a2:9e`.
+
+A DHCP reservation in the router keeps that address fixed.
+
+**First install, step by step**
+
+1. **Flash the OS** (on Windows). In Raspberry Pi Imager, choose Raspberry Pi OS (64-bit) with desktop. In its settings, set hostname `cadbot`, your user and password, Wi-Fi, SSH (password or your public key) and your time zone.
+2. **Connect the hardware and boot.** Connect the screen (see Face display for the Display-D's wiring), the camera in a blue USB 3 port, and the speakerphone. Use the official 27 W power supply.
+3. **Update** over SSH:
+   ```bash
+   sudo apt update && sudo apt full-upgrade -y
+   sudo apt install -y git libportaudio2 v4l-utils
+   sudo rpi-eeprom-update -a
+   sudo reboot
+   ```
+   Optional, any time later: copy the system to the USB NVMe drive (Imager or SD Card Copier), set USB boot first with `sudo raspi-config` → Advanced → Boot order, and reboot without the microSD.
+4. **Screen.** Display-D: turn it to portrait in Menu → Preferences → Screen Configuration (right-click the screen → Orientation → Right, or Left; Apply and keep). If taps land in the wrong place, map touch to it in `~/.config/labwc/rc.xml` (see Face display). Touch Display 2: no rotation needed. Either way, check that touch works on the desktop.
+5. **Camera.** `v4l2-ctl --list-devices` should list the USB camera; `v4l2-ctl --list-formats-ext` should show MJPG 1280×720.
+6. **Audio.** Make the speakerphone the default microphone and speaker:
+   ```bash
+   wpctl status                     # the * marks the current defaults
+   wpctl set-default <id>           # the speakerphone's line under Sources (microphone)
+   wpctl set-default <id>           # the speakerphone's line under Sinks (speaker)
+   arecord -d 3 test.wav && aplay test.wav   # you should hear yourself from the speakerphone
+   ```
+   - Pick the speakerphone (here the EMEET OfficeCore M0 Plus), not the webcam's built-in microphone. The speakerphone's echo cancellation is what lets cadbot keep listening while it talks.
+   - This is set once. WirePlumber saves the choice by device name in `~/.local/state/wireplumber/` and restores it at every boot, even though the ID numbers change.
+   - Run it again only if the speakerphone wasn't plugged in at boot and the default didn't come back, if the default is changed in the desktop's volume menu, or after reinstalling.
+   - The choice belongs to the user who made it, so a separate `cadbot` service user needs it too.
+   - Raise a quiet speaker with `wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.7` or the speakerphone's buttons.
+7. **Install uv and get cadbot:**
+   ```bash
+   curl -LsSf https://astral.sh/uv/install.sh | sh
+   source ~/.bashrc
+   git clone https://github.com/cado2010/cadbot.git
+   cd cadbot
+   uv sync --extra dev              # installs Python 3.14 and the packages
+   ```
+   If downloads fail with certificate errors (a network that intercepts TLS), add `--system-certs` to uv commands.
+8. **Create cadbot's folders.** The Pi platform keeps data in `/var/lib/cadbot`, the cache in `/var/cache/cadbot`, and settings and secrets in `/etc/cadbot`:
+   ```bash
+   sudo mkdir -p /var/lib/cadbot /var/cache/cadbot /etc/cadbot
+   sudo chown -R $USER: /var/lib/cadbot /var/cache/cadbot /etc/cadbot
+   ```
+9. **Add the API key.** A separate key for the Pi, made in the Claude Console, keeps its spending visible on its own:
+   ```bash
+   nano /etc/cadbot/secrets.env     # one line: ANTHROPIC_API_KEY=sk-ant-...
+   chmod 600 /etc/cadbot/secrets.env
+   ```
+   Settings go in `config.yaml`. Start from `cp config.example.yaml config.yaml`; cadbot reads it from the folder it starts in, or from `/etc/cadbot/config.yaml`.
+10. **Download the models (about 600 MB) and run the checks:**
+    ```bash
+    uv run python -m cadbot.models ensure
+    uv run pytest -q                 # the same result as on Windows
+    uv run python -m cadbot.selftest --offline
+    uv run python -m cadbot.selftest --api
+    ```
+11. **Run cadbot on the 5-inch screen from the SSH session.** The two variables connect it to the Pi's desktop and sound. Without them it tries kmsdrm, which fails while the desktop owns the screen.
+    ```bash
+    export WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/$(id -u)
+    uv run python -m cadbot.selftest --hardware
+    CADBOT_PLATFORM=pi uv run pytest -m hardware   # the Pi platform's contract tests
+    uv run python -m cadbot -v
+    ```
+    - If the window doesn't appear, try `export DISPLAY=:0` instead.
+    - The startup log line `display open: ... on screen N of [...]` shows the screen chosen; set `face.screen` if it's wrong.
+    - Ctrl+C stops cadbot.
+12. **Update later:** `git pull && uv sync`, then start cadbot again.
+13. **Shut down cleanly:**
+    - `sudo shutdown now` (or `sudo poweroff`, or press the Pi 5's power button once). Unplug only once the green light stops flashing.
+    - `sudo reboot` restarts.
+    - `sudo shutdown +5` shuts down in five minutes, and `sudo shutdown -c` cancels it.
+
+**What to expect on the first run**
+
+- The Pi platform code (camera, audio, display, Wi-Fi scan) was written before the hardware arrived. Step 11's hardware tests are its first real run, so expect small fixes.
+- The presence sensor and privacy switch aren't used by the app yet, so leaving them unwired doesn't crash it; their hardware tests may fail until they are wired.
+- cadbot assumes the speakerphone cancels its own voice and keeps listening while it talks. If it hears itself, set `headphones: false` under `audio:` in `config.yaml` to turn on half-duplex.
+
+**Later: unattended operation (not written yet).** The steps above run cadbot by hand. The planned unattended setup is below. Until it exists, cadbot runs only when started as in step 11.
+
+1. **Enable interfaces.** `sudo raspi-config` → Interface options → Serial port: login shell **off**, hardware **on** (for the LD2410C on `/dev/serial0`). GPIO needs nothing extra; `gpiozero` uses the `lgpio` backend on the Pi 5.
+2. **Setup script.** `sudo ./deploy/setup-pi.sh` installs system packages and uv, and creates the `cadbot` user, the folders, the systemd service and the update timer. The service must start inside the desktop session (an HDMI screen needs the desktop to rotate it) and set the speakerphone as that user's default.
+3. **Secrets.** `ANTHROPIC_API_KEY` and the other keys go in `/etc/cadbot/secrets.env`, readable only by the service.
+4. **Automatic updates.** `sudo systemctl enable --now cadbot-updater.timer` checks GitHub Releases every 15 minutes and installs new verified versions. Push a version tag to release.
+5. **Web logins.** If `playwright install chromium` isn't supported on the OS version, install `chromium` from apt and point Playwright at it with `executable_path`.
+
+System packages for the full setup: `git curl libportaudio2 v4l-utils libgl1 libatlas-base-dev chromium`.
 
 ### 4. Python packages
 
