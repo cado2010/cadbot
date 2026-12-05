@@ -527,13 +527,13 @@ A 5-inch touchscreen shows an animated robot face. Claude picks every expression
 
 cadbot draws one 720 × 1280 portrait screen and scales it to whatever screen it runs on, keeping its shape (a screen of a different shape gets thin black bars). The Display-D in portrait is 600 × 1024, nearly the same shape, so the face fills it at about 80% of the Touch Display 2's sharpness, which is plenty for the eyes and cards.
 
-*Display-D wiring.* Its full-size HDMI port goes to the Pi 5's HDMI0 port (next to the USB-C power socket) with a micro-HDMI to HDMI cable, and its USB-C "Touch&Power" port to any Pi USB port. Its 20-pin ribbon connector, 4-pin touch header and PWM pads are alternatives and stay unused; the side buttons set brightness. Use the official 27 W power supply so the Pi can power the screen, camera and speakerphone. If the desktop comes up at the wrong resolution, add `video=HDMI-A-1:1024x600@60` to the end of the line in `/boot/firmware/cmdline.txt`.
+*Display-D wiring.* Its full-size HDMI port goes to the Pi 5's HDMI0 port (next to the USB-C power socket) with a micro-HDMI to HDMI cable, and its USB-C "Touch&Power" port to any Pi USB port. Its 20-pin ribbon connector, 4-pin touch header and PWM pads are alternatives and stay unused; the side buttons set brightness. Use the official 27 W power supply so the Pi can power the screen, camera and speakerphone. Its native mode is 1024 × 600 at 66.445 Hz (output `HDMI-A-1` on HDMI0); only if the desktop comes up at another resolution, add `video=HDMI-A-1:1024x600` to the end of the line in `/boot/firmware/cmdline.txt`.
 
 *Touch Display 2.* Comes with two ribbon cables, the power cable and eight M2.5 screws, and Raspberry Pi OS supports it out of the box ([Raspberry Pi](https://raspberrypi.com/products/touch-display-2), [CNX Software](https://www.cnx-software.com/2025/08/18/raspberry-pi-touch-display-2-gets-40-5-inch-variant-with-1280x720-resolution/)). Use the install guide to pick the ribbon cable for the Pi 5's smaller DSI port.
 
 **Orientation: portrait.** A face looks better on a tall screen than on a short, wide 5-inch one, so cadbot uses the display upright, in portrait. Mount the display upright.
 
-- *Display-D (and other HDMI screens):* landscape by default, so turn it in the desktop's Screen Configuration (right-click the screen → Orientation → Right, or Left if it is mounted the other way; the setting is saved). If taps then land in the wrong place, tie the touch device to that screen in `~/.config/labwc/rc.xml`: `<touch deviceName="..." mapToOutput="HDMI-A-1" mouseEmulation="no"/>`, with the name from `libinput list-devices`, and log in again. cadbot relies on the desktop for this rotation, so it runs inside the desktop session, not with kmsdrm.
+- *Display-D (and other HDMI screens):* landscape by default, so turn it in the desktop's Screen Configuration (right-click the screen → Orientation → Right, or Left if it is mounted the other way), which saves it as a kanshi profile in `~/.config/kanshi/config`; the profile must not name a mode (see the Pi install steps). If taps then land in the wrong place, tie the touch device to that screen in `~/.config/labwc/rc.xml`: `<touch deviceName="..." mapToOutput="HDMI-A-1" mouseEmulation="no"/>`, with the name from `libinput list-devices`, and log in again. cadbot relies on the desktop for this rotation, so it runs inside the desktop session, not with kmsdrm.
 - *Touch Display 2:* natively portrait, so no rotation setting is needed; if the desktop comes up rotated, remove any rotation line from `config.txt` rather than adding one.
 
 **More than one monitor.** A big monitor can stay connected for setup. `face.screen` in `config.yaml` picks the screen for the face: `auto` (the default) uses the smallest connected screen in full screen, which is cadbot's own; a number picks that screen (0 is the first). The startup log lists the screens found and the one used. cadbot picks its screen when it starts, so restart it after plugging monitors in or out. A touchscreen tap that also arrives as an emulated mouse click is counted once.
@@ -1204,14 +1204,38 @@ A DHCP reservation in the router keeps that address fixed.
    Optional, any time later: copy the system to the USB NVMe drive (Imager or SD Card Copier), set USB boot first with `sudo raspi-config` → Advanced → Boot order, and reboot without the microSD.
 4. **Screen: portrait, resolution and touch.** cadbot draws a 720 × 1280 portrait face and scales it to fit the screen; the Display-D in portrait is 600 × 1024, nearly the same shape, so only thin black bars show at the sides. The Touch Display 2 is natively portrait and needs only step 4d.
 
-   a. **Resolution.** The desktop should come up at 1024 × 600. If it doesn't, add `video=HDMI-A-1:1024x600@60` to the end of the single line in `/boot/firmware/cmdline.txt` (same line, separated by a space), then `sudo reboot`.
+   a. **Resolution.** `wlr-randr` (with the two `export` lines below) should list the screen as `HDMI-A-1` with `1024x600 px, 66.445000 Hz (preferred, current)`. That is the Display-D's correct and only native mode: note it runs at 66.445 Hz, not 60. Only if the desktop comes up at another resolution, add `video=HDMI-A-1:1024x600` to the end of the single line in `/boot/firmware/cmdline.txt` (same line, separated by a space), then `sudo reboot`.
 
-   b. **Turn it to portrait.** On the Pi's desktop, open Menu → Preferences → Screen Configuration, right-click the screen, choose Orientation → **Right** (or **Left**, or the other one if the picture ends up upside down on the stand), then Apply and keep. This setting is saved. From SSH, for a quick try that lasts until reboot:
+   b. **Turn it to portrait, permanently.** The desktop's screen settings are applied at login by **kanshi**, from `~/.config/kanshi/config`. Either use Menu → Preferences → Screen Configuration (right-click the screen → Orientation → **Right**, then Apply and keep), which writes that file, or write it over SSH:
+      ```bash
+      mkdir -p ~/.config/kanshi
+      nano ~/.config/kanshi/config
+      ```
+      ```
+      profile cadbot {
+          output HDMI-A-1 enable transform 90
+      }
+      ```
+      - **Don't put a mode in the profile** (such as `mode 1024x600@60`). kanshi skips a profile whose mode doesn't match exactly, and this screen runs at 66.445 Hz, so the rotation would silently never apply. The preferred mode is already right.
+      - Use `transform 270` if the picture is upside down on the stand.
+      - kanshi only uses a profile whose outputs match exactly what's connected. For when a big monitor is plugged in too, add a second profile listing both outputs, using the big monitor's name from `wlr-randr`:
+        ```
+        profile cadbot-with-monitor {
+            output HDMI-A-1 enable transform 90
+            output HDMI-A-2 enable
+        }
+        ```
+
+      Apply it now and check:
       ```bash
       export WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/$(id -u)
-      wlr-randr                                    # lists the outputs, e.g. HDMI-A-1
-      wlr-randr --output HDMI-A-1 --transform 90   # 270 for the other way
+      pkill kanshi; (kanshi &); sleep 2; wlr-randr | grep Transform   # Transform: 90
       ```
+      Reboot and check again. If it is back to `normal`, kanshi isn't started at login: check `pgrep -a kanshi` and `/etc/xdg/labwc/autostart`.
+
+      **Don't create `~/.config/labwc/autostart` from scratch** (for example to run `wlr-randr` at login). labwc runs that file *instead of* the system's `/etc/xdg/labwc/autostart`, which starts the taskbar, the desktop and kanshi. If it's ever needed, start from a copy: `cp /etc/xdg/labwc/autostart ~/.config/labwc/autostart`, then add lines to it.
+
+      `wlr-randr --output HDMI-A-1 --transform 90` turns the screen at once but only until reboot, which is useful for trying the two directions.
 
    c. **Make touch follow the rotation.** Tap near each corner of the screen. If taps land in the wrong place (usually turned 90°), tie the touch device to the screen:
       ```bash
