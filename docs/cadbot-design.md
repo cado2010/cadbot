@@ -1309,6 +1309,7 @@ A DHCP reservation in the router keeps that address fixed.
     CADBOT_PLATFORM=pi uv run pytest -m hardware   # the Pi platform's contract tests
     uv run python -m cadbot -v
     ```
+    - **Day to day, use `scripts/run-pi.sh`.** It sets the two variables itself, runs with `-v` (`--quiet` turns that off; other arguments go to cadbot), works from any folder, and saves each run's output to `~/var/lib/cadbot/logs/run-<date>-<time>.log`.
     - If the window doesn't appear, try `export DISPLAY=:0` instead.
     - The startup log line `display open: ... on screen N of [...]` shows the screen chosen; set `face.screen` if it's wrong.
     - Ctrl+C stops cadbot.
