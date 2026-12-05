@@ -1197,7 +1197,7 @@ A DHCP reservation in the router keeps that address fixed.
 3. **Update** over SSH:
    ```bash
    sudo apt update && sudo apt full-upgrade -y
-   sudo apt install -y git libportaudio2 v4l-utils
+   sudo apt install -y git libportaudio2 v4l-utils pipewire-alsa
    sudo rpi-eeprom-update -a
    sudo reboot
    ```
@@ -1264,6 +1264,7 @@ A DHCP reservation in the router keeps that address fixed.
    - Run it again only if the speakerphone wasn't plugged in at boot and the default didn't come back, if the default is changed in the desktop's volume menu, or after reinstalling.
    - The choice belongs to the user who made it, so a separate `cadbot` service user needs it too.
    - Raise a quiet speaker with `wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.7` or the speakerphone's buttons.
+   - `arecord` failing with `capture slave is not defined` means ALSA's default device doesn't go through PipeWire: `aplay -L` lists no `pipewire` device. Install `pipewire-alsa` (step 3 includes it), then open a new SSH session. cadbot reaches the microphone through the same ALSA default, so it needs this too. `arecord -D plughw:CARD=Plus ...` talks to the EMEET directly and is a quick hardware check.
 7. **Install uv and get cadbot:**
    ```bash
    curl -LsSf https://astral.sh/uv/install.sh | sh
