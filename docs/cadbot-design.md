@@ -1257,13 +1257,14 @@ A DHCP reservation in the router keeps that address fixed.
    wpctl status                     # the * marks the current defaults
    wpctl set-default <id>           # the speakerphone's line under Sources (microphone)
    wpctl set-default <id>           # the speakerphone's line under Sinks (speaker)
-   arecord -d 3 test.wav && aplay test.wav   # you should hear yourself from the speakerphone
+   arecord -f S16_LE -r 16000 -c 1 -d 5 -V mono test.wav && aplay test.wav   # you should hear yourself
    ```
    - Pick the speakerphone (here the EMEET OfficeCore M0 Plus), not the webcam's built-in microphone. The speakerphone's echo cancellation is what lets cadbot keep listening while it talks.
    - This is set once. WirePlumber saves the choice by device name in `~/.local/state/wireplumber/` and restores it at every boot, even though the ID numbers change.
    - Run it again only if the speakerphone wasn't plugged in at boot and the default didn't come back, if the default is changed in the desktop's volume menu, or after reinstalling.
    - The choice belongs to the user who made it, so a separate `cadbot` service user needs it too.
-   - Raise a quiet speaker with `wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.7` or the speakerphone's buttons.
+   - If playback is silent, check the volume first: `wpctl get-volume @DEFAULT_AUDIO_SINK@` (the EMEET started at 0.40, too quiet to hear). Raise it with `wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.8` (and `wpctl set-mute @DEFAULT_AUDIO_SINK@ 0` if it shows `[MUTED]`) or the speakerphone's buttons; WirePlumber remembers it. `speaker-test -t wav -c 2 -l 1` tests the speaker alone.
+   - Record with `arecord -f S16_LE -r 16000 -c 1 -d 5 -V mono test.wav`: plain `arecord` records 8-bit 8 kHz audio that can sound silent, and `-V mono` shows a level bar that should move as you talk.
    - `arecord` failing with `capture slave is not defined` means ALSA's default device doesn't go through PipeWire: `aplay -L` lists no `pipewire` device. Install `pipewire-alsa` (step 3 includes it), then open a new SSH session. cadbot reaches the microphone through the same ALSA default, so it needs this too. `arecord -D plughw:CARD=Plus ...` talks to the EMEET directly and is a quick hardware check.
 7. **Install uv and get cadbot:**
    ```bash
