@@ -14,16 +14,37 @@ from pathlib import Path
 
 import pygame
 
-from cadbot.platform.base import LOGICAL_SCREEN, InputEvent
+from cadbot.platform.base import LOGICAL_SCREEN, InputEvent, ScreenChoice
 
 log = logging.getLogger(__name__)
+
+
+def choose_screen(sizes: list[tuple[int, int]], screen: ScreenChoice, *,
+                  fullscreen: bool) -> int:
+    """Index of the monitor to use, from the connected monitors' sizes.
+
+    "auto" in full screen picks the smallest monitor: cadbot's own 5-inch screen rather
+    than a big monitor plugged in for setup. A number out of range falls back to 0.
+    """
+    if not sizes:
+        return 0
+    if screen == "auto":
+        if not fullscreen:
+            return 0
+        return min(range(len(sizes)), key=lambda i: (sizes[i][0] * sizes[i][1], i))
+    if 0 <= screen < len(sizes):
+        return screen
+    log.warning("face.screen %s: only %d screen(s) connected; using screen 0",
+                screen, len(sizes))
+    return 0
 
 
 class PygameDisplay:
     def __init__(self, *, fullscreen: bool, video_driver: str | None = None,
                  window_size: tuple[int, int] = LOGICAL_SCREEN, hide_cursor: bool = False,
-                 title: str = "cadbot") -> None:
+                 title: str = "cadbot", screen: ScreenChoice = "auto") -> None:
         self._fullscreen = fullscreen
+        self._screen = screen
         self._driver = video_driver
         self._window_size = window_size
         self._hide_cursor = hide_cursor
@@ -40,12 +61,14 @@ class PygameDisplay:
         pygame.font.init()
         flags = pygame.FULLSCREEN if self._fullscreen else pygame.RESIZABLE
         size = (0, 0) if self._fullscreen else self._window_size
-        self._window = pygame.display.set_mode(size, flags)
+        sizes = [tuple(s) for s in pygame.display.get_desktop_sizes()]
+        index = choose_screen(sizes, self._screen, fullscreen=self._fullscreen)
+        self._window = pygame.display.set_mode(size, flags, display=index)
         pygame.display.set_caption(self._title)
         if self._hide_cursor:
             pygame.mouse.set_visible(False)
-        log.info("display open: %sx%s (%s)", *self._window.get_size(),
-                 pygame.display.get_driver())
+        log.info("display open: %sx%s on screen %d of %s (%s)", *self._window.get_size(),
+                 index, sizes, pygame.display.get_driver())
 
     @property
     def surface(self) -> pygame.Surface:
@@ -58,7 +81,7 @@ class PygameDisplay:
         if (win_w, win_h) == LOGICAL_SCREEN:
             self._dest = pygame.Rect((0, 0), LOGICAL_SCREEN)
             self._window.blit(self._surface, (0, 0))
-        else:  # letterbox, keeping 16:9
+        else:  # letterbox, keeping the 9:16 shape
             scale = min(win_w / LOGICAL_SCREEN[0], win_h / LOGICAL_SCREEN[1])
             size = (max(1, int(LOGICAL_SCREEN[0] * scale)), max(1, int(LOGICAL_SCREEN[1] * scale)))
             self._dest = pygame.Rect(((win_w - size[0]) // 2, (win_h - size[1]) // 2), size)
@@ -80,7 +103,8 @@ class PygameDisplay:
                 events.append(InputEvent("quit"))
             elif e.type == pygame.KEYDOWN:
                 events.append(InputEvent("key", key=pygame.key.name(e.key)))
-            elif e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
+            elif (e.type == pygame.MOUSEBUTTONDOWN and e.button == 1
+                  and not getattr(e, "touch", False)):  # a tap also arrives as FINGERDOWN
                 events.append(InputEvent("pointer_down", pos=self._to_logical(*e.pos)))
             elif e.type == pygame.FINGERDOWN:
                 w, h = self._window.get_size()

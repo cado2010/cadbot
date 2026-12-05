@@ -5,10 +5,13 @@
 
 from __future__ import annotations
 
+from cadbot.platform.base import ScreenChoice
 from cadbot.platform.common.pygame_display import PygameDisplay
 
 DEFAULT_WINDOW = (450, 800)
 
 
-def make_display(window_size: tuple[int, int] | None = None) -> PygameDisplay:
-    return PygameDisplay(fullscreen=False, window_size=window_size or DEFAULT_WINDOW)
+def make_display(window_size: tuple[int, int] | None = None,
+                 screen: ScreenChoice = "auto") -> PygameDisplay:
+    return PygameDisplay(fullscreen=False, window_size=window_size or DEFAULT_WINDOW,
+                         screen=screen)

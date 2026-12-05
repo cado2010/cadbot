@@ -121,14 +121,18 @@ class FaceConfig(_Section):
     window_size: tuple[int, int] = (450, 800)
     """Windows only: the face window, a scaled-down view of the Pi's 720x1280 portrait
     screen. Keep the 9:16 shape; the Pi always uses its full screen."""
+    screen: int | Literal["auto"] = "auto"
+    """Which monitor shows the face when more than one is connected: "auto" (on the Pi,
+    the smallest screen, so a big setup monitor can stay plugged in) or a number,
+    0 for the first. The startup log lists the screens it found."""
     idle_after_speech_s: float = 2.5
     camera_preview: bool = True
+    """Show a small mirrored camera view in the lower-left corner, with face boxes, so
+    people can see whether they're in frame. Shown on screen only, never saved."""
     gaze_gain: float = Field(1.8, ge=0.5, le=4.0)
     """How strongly the pupils follow the person in view. Raise it if they barely move."""
     gaze_flip: bool = False
     """Set true if the eyes look away from you instead of at you."""
-    """Show a small mirrored camera view in the lower-left corner, with face boxes, so
-    people can see whether they're in frame. Shown on screen only, never saved."""
 
 
 class NetConfig(_Section):

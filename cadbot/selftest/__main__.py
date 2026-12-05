@@ -119,7 +119,7 @@ def _show_frame(platform: Platform, image: np.ndarray) -> None:
     import pygame
 
     config = load_config(platform.name, platform.paths.config_dir)
-    display = platform.display(config.face.window_size)
+    display = platform.display(config.face.window_size, config.face.screen)
     display.open()
     try:
         rgb = np.ascontiguousarray(image[..., ::-1])
@@ -198,7 +198,7 @@ async def check_face(platform: Platform) -> str:
     from cadbot.face.renderer import Face
 
     config = load_config(platform.name, platform.paths.config_dir)
-    display = platform.display(config.face.window_size)
+    display = platform.display(config.face.window_size, config.face.screen)
     display.open()
     try:
         face = Face(display)

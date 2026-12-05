@@ -29,7 +29,7 @@ The bot is named cadbot, and it always introduces and refers to itself by that n
 | Clock / storage | APScheduler + SQLite | Wakes Claude at times it chose; Claude decides what happens |
 | Local UI (optional) | FastAPI page on the LAN | Status, live view, account setup |
 | Process mgmt | systemd service, watchdog, journald | Starts on boot, restarts on crash |
-| Face display | Touch Display 2 (5 in, portrait 720×1280) + RoboEyes (MicroPython port, vendored) drawn with pygame-ce | Actuator: shows the expression Claude picks with set\_face |
+| Face display | 5-inch screen used in portrait: 5inch LCD Display-D (HDMI, 1024×600, USB touch) or Touch Display 2 (DSI, 720×1280) + RoboEyes (MicroPython port, vendored) drawn with pygame-ce | Actuator: shows the expression Claude picks with set\_face |
 
 **Design rule:** every input — a changed frame, an utterance, a timer firing, a new email — becomes an event message to Claude, and Claude's tool calls are the only way anything happens. A few safety rules are fixed in code instead: the confirmation gate on sending email or deleting data, the memory privacy, incognito and group-mode storage rules, and the canned reply when the internet is down.
 
@@ -48,9 +48,10 @@ The 8 GB Pi 5 has enough memory; the real constraints are CPU heat and audio qua
 | Camera mount | 38 mm board-camera case with tripod thread + mini tripod | $12 | Or a gooseneck clip, or Dual Lock on the display's top edge |
 | Mic + speaker | USB speakerphone with mic array and echo cancellation (eMeet M0 Plus or Anker PowerConf class) | $50 | One puck on the desk; echo cancellation lets people interrupt it |
 | Presence sensor | LD2410C mmWave (2-pack) + jumper wires | $12 + $7 | Detects people in total darkness; GPIO UART |
-| Display | Raspberry Pi Touch Display 2, 5 in | $40 | Animated face; 720×1280 touchscreen used in portrait; see Face display |
-| Stand | KKSB case stand for Pi 5 + 5" Touch Display 2 | about £29 | Holds the Pi behind the display; see Temporary frame below |
-| Optional | USB extension 2 m; 850 nm IR illuminator; micro-HDMI cable | $8; $25; $8 | Camera placement; dark rooms beyond the camera's LEDs; setup with a monitor |
+| Display | 5inch LCD Display-D (HDMI, 1024×600, USB capacitive touch) — **in use**; Raspberry Pi Touch Display 2, 5 in, also supported | about $40 | Animated face, used in portrait; see Face display |
+| Display cables | Micro-HDMI to HDMI cable; USB-A to USB-C cable | about $8 + $5 | Video to the Display-D, and its touch and power. Not needed for the Touch Display 2 |
+| Stand | KKSB case stand for Pi 5 + 5" Touch Display 2 | about £29 | Holds the Pi behind the display; made for the Touch Display 2, so check the fit with an HDMI screen; see Temporary frame below |
+| Optional | USB extension 2 m; 850 nm IR illuminator; second micro-HDMI cable | $8; $25; $8 | Camera placement; dark rooms beyond the camera's LEDs; a big monitor for setup |
 | Not needed | Raspberry Pi AI HAT+ (Hailo); Argon NEO 5 case | — | Vision runs in Claude; the case is replaced by the stand |
 
 Order links and live totals are in the Pi Assistant Parts List sheet. The LEGO enclosure comes later and isn't included here.
@@ -80,7 +81,7 @@ Avoid no-name USB webcams: many lack proper UVC controls, and auto-exposure flic
 
 ### Temporary frame for the first build
 
-Build bare-bones first, before any LEGO or printed enclosure: the Pi 5 screws onto the back of the 5-inch Touch Display 2, a case-stand holds it upright on the desk, and the other parts sit around it.
+Build bare-bones first, before any LEGO or printed enclosure: the Pi 5 screws onto the back of the 5-inch screen (the Display-D has standoffs for it, as does the Touch Display 2), a case-stand holds it upright on the desk, and the other parts sit around it. The stands below are made for the Touch Display 2; with the Display-D, the no-case option or a phone/tablet stand works until an enclosure is made.
 
 **Stand options**
 
@@ -514,18 +515,28 @@ To cut perceived latency, stream Claude's reply and start Piper on the first sen
 
 ## Face display
 
-A 5-inch Raspberry Pi Touch Display 2 shows an animated robot face. Claude picks every expression through a `set_face` tool as it listens, thinks and answers; the RoboEyes library (vendored and drawn with pygame) only animates it. Blinking, eye drift and the mouth moving while it speaks are animation, not decisions.
+A 5-inch touchscreen shows an animated robot face. Claude picks every expression through a `set_face` tool as it listens, thinks and answers; the RoboEyes library (vendored and drawn with pygame) only animates it. Blinking, eye drift and the mouth moving while it speaks are animation, not decisions.
 
 **Screen**
 
-| Option | Price (list) | Size | Pick if |
+| Option | Price (list) | Connects with | Pick if |
 | --- | --- | --- | --- |
-| Touch Display 2, 5 in — **chosen** | $40 | 110 × 62 mm active area; 155 × 88 mm overall | It sits on a desk, close up |
-| Touch Display 2, 7 in | $60 | 155 × 88 mm active area | The face should read from across a room |
+| 5inch LCD Display-D, 1024 × 600 — **in use** | about $40 | HDMI for video; one USB-C cable for touch and power | You already have it; any HDMI screen with USB touch works the same way |
+| Touch Display 2, 5 in | $40 | DSI ribbon cable; 5 V from the GPIO pins | You want no setup: it is natively portrait and sharper (720 × 1280) |
+| Touch Display 2, 7 in | $60 | As above | The face should read from across a room |
 
-Both are 720 × 1280 (portrait; 1280 × 720 when rotated) with 5-point touch and a 500 cd/m² anti-glare screen. Each connects with a DSI ribbon cable and takes 5 V power from the Pi's GPIO pins; the box includes two ribbon cables, the power cable and eight M2.5 screws, and Raspberry Pi OS supports it out of the box ([Raspberry Pi](https://raspberrypi.com/products/touch-display-2), [CNX Software](https://www.cnx-software.com/2025/08/18/raspberry-pi-touch-display-2-gets-40-5-inch-variant-with-1280x720-resolution/)). Use the install guide to pick the ribbon cable for the Pi 5's smaller DSI port.
+cadbot draws one 720 × 1280 portrait screen and scales it to whatever screen it runs on, keeping its shape (a screen of a different shape gets thin black bars). The Display-D in portrait is 600 × 1024, nearly the same shape, so the face fills it at about 80% of the Touch Display 2's sharpness, which is plenty for the eyes and cards.
 
-**Orientation: portrait.** A face looks better on a tall screen than on a short, wide 5-inch one, so cadbot uses the display upright, in portrait (720 wide × 1280 tall). This is the panel's native orientation, so no rotation setting is needed in `config.txt`; check this when the hardware arrives, and if the desktop comes up rotated, remove any rotation line rather than adding one. Mount the display upright in the stand.
+*Display-D wiring.* Its full-size HDMI port goes to the Pi 5's HDMI0 port (next to the USB-C power socket) with a micro-HDMI to HDMI cable, and its USB-C "Touch&Power" port to any Pi USB port. Its 20-pin ribbon connector, 4-pin touch header and PWM pads are alternatives and stay unused; the side buttons set brightness. Use the official 27 W power supply so the Pi can power the screen, camera and speakerphone. If the desktop comes up at the wrong resolution, add `video=HDMI-A-1:1024x600@60` to the end of the line in `/boot/firmware/cmdline.txt`.
+
+*Touch Display 2.* Comes with two ribbon cables, the power cable and eight M2.5 screws, and Raspberry Pi OS supports it out of the box ([Raspberry Pi](https://raspberrypi.com/products/touch-display-2), [CNX Software](https://www.cnx-software.com/2025/08/18/raspberry-pi-touch-display-2-gets-40-5-inch-variant-with-1280x720-resolution/)). Use the install guide to pick the ribbon cable for the Pi 5's smaller DSI port.
+
+**Orientation: portrait.** A face looks better on a tall screen than on a short, wide 5-inch one, so cadbot uses the display upright, in portrait. Mount the display upright.
+
+- *Display-D (and other HDMI screens):* landscape by default, so turn it in the desktop's Screen Configuration (right-click the screen → Orientation → Right, or Left if it is mounted the other way; the setting is saved). If taps then land in the wrong place, tie the touch device to that screen in `~/.config/labwc/rc.xml`: `<touch deviceName="..." mapToOutput="HDMI-A-1" mouseEmulation="no"/>`, with the name from `libinput list-devices`, and log in again. cadbot relies on the desktop for this rotation, so it runs inside the desktop session, not with kmsdrm.
+- *Touch Display 2:* natively portrait, so no rotation setting is needed; if the desktop comes up rotated, remove any rotation line from `config.txt` rather than adding one.
+
+**More than one monitor.** A big monitor can stay connected for setup. `face.screen` in `config.yaml` picks the screen for the face: `auto` (the default) uses the smallest connected screen in full screen, which is cadbot's own; a number picks that screen (0 is the first). The startup log lists the screens found and the one used. cadbot picks its screen when it starts, so restart it after plugging monitors in or out. A touchscreen tap that also arrives as an emulated mouse click is counted once.
 
 **Screen layout (portrait, 720 × 1280)**
 
@@ -704,7 +715,7 @@ class Face:
             await asyncio.sleep(1 / 60)
 ```
 
-Run it as its own asyncio task, full screen. On Raspberry Pi OS Lite (no desktop), set `SDL_VIDEODRIVER=kmsdrm` so pygame draws straight to the display; on the desktop version, a borderless full-screen window works. Names in the sketch follow the MicroPython port's examples; check them against the copy you vendor. RoboEyes and cadbot are both GPL-3.0, so including the port is straightforward.
+Run it as its own asyncio task, full screen. On Raspberry Pi OS Lite (no desktop), set `SDL_VIDEODRIVER=kmsdrm` so pygame draws straight to the display (Touch Display 2 only, since it needs no rotation); on the desktop version, a borderless full-screen window works, and is what an HDMI screen turned to portrait needs. Names in the sketch follow the MicroPython port's examples; check them against the copy you vendor. RoboEyes and cadbot are both GPL-3.0, so including the port is straightforward.
 
 **Mounting** — the display has holes to screw the Pi onto its back, with the Active Cooler on the Pi. For the first build the pair sits in the KKSB case stand (see Temporary frame for the first build); later it moves into the LEGO enclosure the same way.
 
@@ -1067,7 +1078,7 @@ The app above the line is identical on every platform. Only the bottom row is sw
 | `Camera` | `read() → Frame(image, timestamp, is_night)`; `set_focus`, `set_exposure` | OpenCV `CAP_DSHOW` (or `CAP_MSMF`), MJPG; `is_night` always false | OpenCV `CAP_V4L2`, MJPG, `v4l2-ctl` for focus/exposure; `is_night` when the frame has no colour (IR mode) | Plays images or a video file |
 | `AudioIn` | 16 kHz mono chunks, device chosen by name | `sounddevice` on WASAPI | `sounddevice` on ALSA/PipeWire (speakerphone) | Plays WAV files |
 | `AudioOut` | `play(pcm)`, `stop()`, `level()` for the mouth | `sounddevice` on WASAPI | `sounddevice` on ALSA/PipeWire | Records to memory |
-| `Display` | 720×1280 portrait surface, `present()`, touch/click/key events | portrait pygame window, 450×800 by default (the Pi screen scaled down); mouse = touch | pygame full screen, native portrait, with `SDL_VIDEODRIVER=kmsdrm`; real touch | pygame offscreen (`SDL_VIDEODRIVER=dummy`), saves screenshots |
+| `Display` | 720×1280 portrait surface, `present()`, touch/click/key events | portrait pygame window, 450×800 by default (the Pi screen scaled down); mouse = touch | pygame full screen in the desktop session (screen turned to portrait there, chosen with `face.screen`), or `SDL_VIDEODRIVER=kmsdrm` without a desktop (Touch Display 2 only); real touch | pygame offscreen (`SDL_VIDEODRIVER=dummy`), saves screenshots |
 | `PresenceSensor` | `present()`, `distance_cm()` | Key toggle, or an LD2410C on a USB-serial COM port via `pyserial` | LD2410C on the GPIO UART (`/dev/serial0`) via `pyserial` | Scripted timeline |
 | `PrivacySwitch` | `is_private()`, `set_led(on)` | Key toggle plus an on-screen indicator | GPIO switch and LED via `gpiozero` | Scripted |
 | `WifiScanner` | `scan() → [(bssid, rssi_dbm, ssid)]` | `netsh wlan show networks mode=bssid` (signal % converted to dBm) | `nmcli -t -f BSSID,SIGNAL,SSID dev wifi list` | Fixture file |
@@ -1155,7 +1166,7 @@ Hardware on the PC: a USB webcam, a microphone and **headphones** (to avoid echo
 1. **Flash the OS.** Raspberry Pi Imager → Raspberry Pi OS (64-bit, Bookworm or later). In the Imager's settings: hostname `cadbot`, your user, Wi-Fi, SSH with your public key, time zone.
 2. **Update and boot from the SSD.** `sudo apt update && sudo apt full-upgrade`, then `sudo rpi-eeprom-update -a`. Copy the system to the USB NVMe drive (Imager or SD Card Copier), set USB boot first with `sudo raspi-config` → Advanced → Boot order, and reboot without the microSD.
 3. **Enable interfaces.** `sudo raspi-config` → Interface options → Serial port: login shell **off**, hardware **on** (for the LD2410C on `/dev/serial0`). GPIO needs nothing extra; `gpiozero` uses the `lgpio` backend on the Pi 5.
-4. **Connect the display.** Follow the Touch Display 2 install guide for the Pi 5 ribbon cable and power wires. Keep the native portrait orientation (no rotation line in `config.txt`) and mount the display upright. Check touch works on the desktop before going headless.
+4. **Connect the display.** Display-D: micro-HDMI to HDMI from the Pi's HDMI0 port, and USB-C "Touch&Power" to a Pi USB port; then turn it to portrait in Screen Configuration and, if needed, map touch to it (see Face display). Touch Display 2: follow its install guide for the Pi 5 ribbon cable and power wires, and keep its native portrait orientation. Either way, mount the display upright and check touch works on the desktop before working over SSH.
 5. **Audio.** Plug in the speakerphone and make it the default input and output (`wpctl status`, then `wpctl set-default <id>`). Test with `arecord -d 3 test.wav && aplay test.wav`.
 6. **Camera.** Plug the Arducam into a blue USB 3 port. Check it with `v4l2-ctl --list-devices` and `v4l2-ctl --list-formats-ext` (look for MJPG 1280×720).
 7. **Run the setup script.** Clone the repo, then `sudo ./deploy/setup-pi.sh`: it installs system packages and uv, and creates the `cadbot` user, the folders, the systemd service and the update timer.

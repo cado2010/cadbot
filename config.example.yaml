@@ -70,6 +70,7 @@ vision:
 
 face:
   window_size: [450, 800]   # Windows only: scaled-down view of the Pi's 720x1280 portrait screen
+  screen: auto              # with several monitors: auto (Pi: the smallest) or a number, 0 = first
   camera_preview: true      # small mirrored camera view, lower-left corner (screen only)
   gaze_gain: 1.8            # how strongly the pupils follow you; raise if they barely move
   gaze_flip: false          # true if the eyes look away from you instead of at you

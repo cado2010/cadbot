@@ -24,8 +24,11 @@ AUDIO_SAMPLE_RATE = 16_000
 """Sample rate of every AudioIn chunk (mono float32)."""
 
 LOGICAL_SCREEN = (720, 1280)
-"""Size of the Display surface the app draws on (portrait, like the Pi's 5-inch Touch Display
-2), whatever the real window size; smaller windows show it scaled down."""
+"""Size of the Display surface the app draws on (portrait, like the Pi's 5-inch screen),
+whatever the real screen or window size; it is scaled to fit, keeping its shape."""
+
+ScreenChoice = int | Literal["auto"]
+"""Which monitor the face uses: an index (0 = first) or "auto"; see Platform.display."""
 
 
 # --------------------------------------------------------------------------- data types
@@ -223,7 +226,7 @@ class Platform:
     _camera: Callable[[int], Camera]
     _audio_in: Callable[[str | None], AudioIn]
     _audio_out: Callable[[str | None], AudioOut]
-    _display: Callable[[tuple[int, int] | None], Display]
+    _display: Callable[[tuple[int, int] | None, ScreenChoice], Display]
     _presence: Callable[[], PresenceSensor]
     _privacy: Callable[[], PrivacySwitch]
     _wifi: Callable[[], WifiScanner]
@@ -237,9 +240,15 @@ class Platform:
     def audio_out(self, device: str | None = None) -> AudioOut:
         return self._audio_out(device)
 
-    def display(self, window_size: tuple[int, int] | None = None) -> Display:
-        """`window_size` sizes the window on desktop platforms; full screen ignores it."""
-        return self._display(window_size)
+    def display(self, window_size: tuple[int, int] | None = None,
+                screen: ScreenChoice = "auto") -> Display:
+        """`window_size` sizes the window on desktop platforms; full screen ignores it.
+
+        `screen` picks the monitor when several are connected: a number (0 = first), or
+        "auto" (full screen: the smallest one, i.e. cadbot's own screen, not the big
+        monitor used for setup; a window: wherever the OS puts it).
+        """
+        return self._display(window_size, screen)
 
     def presence_sensor(self) -> PresenceSensor:
         return self._presence()
