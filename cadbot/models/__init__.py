@@ -10,7 +10,8 @@ from cadbot.models.manifest import VOICE_FILES, WHISPER_DIR
 
 
 def whisper_dir(models_dir: Path, model: str | None = None) -> Path:
-    """Folder of a downloaded faster-whisper model ('small.en' by default, or 'tiny.en')."""
+    """Folder of a downloaded faster-whisper model: 'small.en' by default, 'base.en' or
+    'tiny.en' (`stt.model` in config.yaml picks the one used for speech)."""
     return models_dir / WHISPER_DIR if model is None else models_dir / "whisper" / model
 
 

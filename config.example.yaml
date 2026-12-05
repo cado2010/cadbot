@@ -18,7 +18,7 @@ audio:
   # stop_phrases: [stop, never mind, cancel, be quiet, that's enough, hold on, wait]
 
 stt:
-  model: small.en           # faster-whisper model; base.en if the Pi is too slow
+  model: small.en           # small.en (most accurate) | base.en (2-3x faster) | tiny.en (fastest)
   device: auto              # auto | cuda | cpu
   compute_type_cpu: int8
   compute_type_cuda: int8_float16
@@ -120,4 +120,5 @@ platforms:
   pi:
     stt:
       device: cpu
+      model: base.en        # small.en is too slow on the Pi's CPU (~3x real time)
   fake: {}

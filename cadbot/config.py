@@ -44,7 +44,9 @@ class AudioConfig(_Section):
 
 
 class SttConfig(_Section):
-    model: str = "small.en"
+    model: Literal["small.en", "base.en", "tiny.en"] = "small.en"
+    """Whisper model for speech: small.en is the most accurate; base.en is 2-3x faster
+    (the better choice on the Pi); tiny.en is faster still but makes more mistakes."""
     device: Literal["auto", "cuda", "cpu"] = "auto"
     compute_type_cpu: str = "int8"
     compute_type_cuda: str = "int8_float16"

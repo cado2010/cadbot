@@ -108,6 +108,26 @@ async def test_utterance_reaches_the_bus() -> None:
     assert isinstance(event, Utterance) and event.text == "what's the weather"
 
 
+async def test_hooks_bracket_transcription_and_timing_is_recorded() -> None:
+    """Face analysis pauses exactly while Whisper runs (fix for the Pi's slow CPU)."""
+    calls: list[str] = []
+    listener, bus, _ = make_listener(echo_cancellation=False, hooks=ListenerHooks(
+        on_transcribe_start=lambda: calls.append("start"),
+        on_transcribe_end=lambda: calls.append("end")))
+    original = listener.stt.transcribe
+
+    def transcribe(audio: np.ndarray) -> Transcript | None:
+        calls.append("whisper")
+        return original(audio)
+
+    listener.stt.transcribe = transcribe  # type: ignore[method-assign]
+    for f in frames(20, SPEECH) + frames(30, SILENCE):
+        listener.process(f)
+    event = await asyncio.wait_for(bus.get(), 2)
+    assert calls == ["start", "whisper", "end"]
+    assert isinstance(event, Utterance) and event.heard_at is not None and event.stt_s >= 0
+
+
 async def test_half_duplex_ignores_the_mic_while_speaking() -> None:
     starts: list[int] = []
     listener, bus, state = make_listener(

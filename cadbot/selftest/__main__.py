@@ -16,6 +16,7 @@ import sys
 import time
 import traceback
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 
 import numpy as np
 import truststore
@@ -83,15 +84,32 @@ async def check_speech_round_trip(platform: Platform) -> str:
     t0 = time.perf_counter()
     audio, rate = await asyncio.to_thread(tts.synthesize, "Hello, how is the weather today?", "en")
     t_tts = time.perf_counter() - t0
-    stt = WhisperTranscriber(whisper_dir(platform.paths.models_dir), config.stt)
-    await asyncio.to_thread(stt.load)
-    t0 = time.perf_counter()
-    transcript = await asyncio.to_thread(stt.transcribe, resample(audio, rate, AUDIO_SAMPLE_RATE))
-    t_stt = time.perf_counter() - t0
-    text = transcript.text if transcript else ""
-    if "weather" not in text.lower():
-        raise RuntimeError(f"Whisper heard {text!r}")
-    return (f"Piper {t_tts:.2f}s -> Whisper ({stt.device}) {t_stt:.2f}s heard {text!r}")
+    speech = resample(audio, rate, AUDIO_SAMPLE_RATE)
+    seconds = speech.size / AUDIO_SAMPLE_RATE
+    timings: list[str] = []
+    for model in _models_to_time(platform.paths.models_dir, config.stt.model):
+        stt = WhisperTranscriber(whisper_dir(platform.paths.models_dir, model),
+                                 config.stt.model_copy(update={"model": model}))
+        await asyncio.to_thread(stt.load)
+        t0 = time.perf_counter()
+        transcript = await asyncio.to_thread(stt.transcribe, speech)
+        t_stt = time.perf_counter() - t0
+        text = transcript.text if transcript else ""
+        if model == config.stt.model and "weather" not in text.lower():
+            raise RuntimeError(f"Whisper {model} heard {text!r}")
+        mark = " (in use)" if model == config.stt.model else ""
+        timings.append(f"{model}{mark} {t_stt:.2f}s ({t_stt / seconds:.1f}x real time)")
+    return (f"Piper {t_tts:.2f}s for {seconds:.1f}s of speech -> Whisper ({stt.device}): "
+            + ", ".join(timings))
+
+
+def _models_to_time(models_dir: Path, in_use: str) -> list[str]:
+    """The configured Whisper model first, then any other downloaded one, for comparison."""
+    from cadbot.models import whisper_dir
+
+    others = [m for m in ("small.en", "base.en", "tiny.en")
+              if m != in_use and (whisper_dir(models_dir, m) / "model.bin").is_file()]
+    return [in_use, *others]
 
 
 async def check_api_key_present(platform: Platform) -> str:

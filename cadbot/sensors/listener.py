@@ -55,6 +55,9 @@ class ListenerHooks:
     on_speech_discarded: Callable[[], None] = lambda: None
     on_barge_in: Callable[[], None] = lambda: None
     on_stop_phrase: Callable[[str], None] = lambda _phrase: None
+    on_transcribe_start: Callable[[], None] = lambda: None
+    """Whisper is about to run: other heavy CPU work (face analysis) can pause."""
+    on_transcribe_end: Callable[[], None] = lambda: None
 
 
 class Listener:
@@ -175,8 +178,12 @@ class Listener:
     async def _transcribe(self, event: SpeechEnd) -> None:
         started_at, during = self._started_at, self._during_speech
         heard_at = time.monotonic()
-        async with self._stt_lock:  # one transcription at a time, in order
-            transcript = await asyncio.to_thread(self.stt.transcribe, event.audio)
+        self.hooks.on_transcribe_start()
+        try:
+            async with self._stt_lock:  # one transcription at a time, in order
+                transcript = await asyncio.to_thread(self.stt.transcribe, event.audio)
+        finally:
+            self.hooks.on_transcribe_end()
         stt_s = time.monotonic() - heard_at
         if transcript is None:
             log.info("heard speech but no words")

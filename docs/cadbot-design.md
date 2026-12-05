@@ -507,7 +507,7 @@ There is no wake word: every transcribed utterance goes to Claude with the lates
 | --- | --- | --- |
 | Audio capture | `sounddevice` (PortAudio), 16 kHz mono ring buffer | USB speakerphone (mic array with echo cancellation) |
 | Voice activity | Silero VAD | Segments speech; ends a turn after \~700 ms of silence |
-| Speech-to-text | faster-whisper `small.en` int8 (`base.en` if slow) | Thread pool; `beam_size=1`; auto-detect language if you want multilingual |
+| Speech-to-text | faster-whisper `small.en` int8 on the PC, `base.en` on the Pi (`stt.model`) | Thread pool; `beam_size=1`; face analysis pauses while it runs so it gets the whole CPU; auto-detect language if you want multilingual |
 | Text-to-speech | Piper (GPL-3.0); one voice per language you need | Speaks only what Claude passes to `speak(text, lang)` |
 | Barge-in | Playback stops at once (see Interrupting cadbot); the speech is sent to Claude as an `interruption` event | Claude decides whether to cancel, redo, repeat or resume, instead of only calling `stop_speaking` |
 
@@ -1295,7 +1295,7 @@ A DHCP reservation in the router keeps that address fixed.
    nano .config/config.yaml         # optional: location, household wishes, camera costs...
    ```
    A separate API key for the Pi, made in the Claude Console, keeps its spending visible on its own. Every setting in `config.yaml` is optional; anything left alone uses the default shown in the file, and its `platforms: pi:` section already has the Pi's own settings. cadbot looks for `config.yaml` in the folder it starts in first, then in `.config/`.
-10. **Download the models (about 600 MB) and run the checks:**
+10. **Download the models (about 750 MB) and run the checks:**
     ```bash
     uv run python -m cadbot.models ensure
     uv run pytest -q                 # the same result as on Windows
@@ -1324,9 +1324,9 @@ A DHCP reservation in the router keeps that address fixed.
 
   | Part | What it measures | If it's slow |
   | --- | --- | --- |
-  | whisper | Turning the speech into words on the Pi | `stt.model: base.en`, faster but less accurate |
+  | whisper | Turning the speech into words on the Pi | The Pi uses `base.en` (set in the `platforms: pi:` section of `config.yaml`); `tiny.en` is faster still but makes more mistakes. `selftest --offline` times every downloaded model on the machine. Face analysis already pauses while Whisper runs |
   | to Claude | Waiting before the request is sent | Should be about 0 |
-  | first reply | Until Claude starts answering (network plus thinking) | `agent.effort: low` is already the fastest; check the Wi-Fi |
+  | first reply | Until Claude starts answering (network plus thinking) | `agent.effort: low` is already the fastest. The connection to the API stays open for 2 minutes between requests, so only the first turn after a long pause pays for a new handshake. Several seconds here means the network stalled: check the Wi-Fi, and try `sudo iw wlan0 set power_save off` |
   | speak | Until Claude has finished writing the speak call | Shorter replies help |
   | voice | Piper making the first sentence | Short first sentences start sooner |
 
@@ -1371,7 +1371,7 @@ Downloaded once by `python -m cadbot.models ensure` into the models folder, each
 
 | File | Used for | Source |
 | --- | --- | --- |
-| Whisper `small.en` (int8; `base.en` on a slow Pi) | Speech-to-text | faster-whisper's model download |
+| Whisper `small.en` (int8) and `base.en` | Speech-to-text: `small.en` on the PC, `base.en` on the Pi (`stt.model`) | faster-whisper's model download |
 | Silero VAD (ONNX) | Detecting speech | Bundled with `silero-vad` |
 | Piper voice `en_US-lessac-medium` (+ `.json`), and one voice per extra language (e.g. Spanish) | Text-to-speech | Piper voices repository |
 | `face_detection_yunet_2023mar.onnx` | Face detection | OpenCV Zoo |

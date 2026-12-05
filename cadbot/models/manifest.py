@@ -16,6 +16,8 @@ WHISPER_REPO, WHISPER_REV = "Systran/faster-whisper-small.en", \
     "d1d751a5f8271d482d14ca55d9e2deeebbae577f"
 TINY_REPO, TINY_REV = "Systran/faster-whisper-tiny.en", \
     "0d3d19a32d3338f10357c0889762bd8d64bbdeba"
+BASE_REPO, BASE_REV = "Systran/faster-whisper-base.en", \
+    "3d3d5dee26484f91867d81cb899cfcf72b96be6c"
 PIPER_REPO, PIPER_REV = "rhasspy/piper-voices", "04ca88f5685ca5253c701af3687e155b113bd512"
 YUNET_REPO, YUNET_REV = "opencv/face_detection_yunet", "3cc26e7f1014a5ee5d74a42acee58bafc9d0a310"
 SFACE_REPO, SFACE_REV = "opencv/face_recognition_sface", \
@@ -49,6 +51,12 @@ def _tiny(name: str, sha256: str, size: int) -> ModelFile:
                      _hf(TINY_REPO, TINY_REV, name), sha256, size, "MIT")
 
 
+def _base(name: str, sha256: str, size: int) -> ModelFile:
+    """Whisper base.en: 2-3x faster than small.en on the Pi's CPU, a little less accurate."""
+    return ModelFile("whisper-base", f"whisper/base.en/{name}",
+                     _hf(BASE_REPO, BASE_REV, name), sha256, size, "MIT")
+
+
 _VOICE_DIR = "en/en_US/lessac/medium"
 _VOICE_LICENCE = "see MODEL_CARD (Blizzard 2013 Lessac dataset licence)"
 
@@ -75,6 +83,14 @@ MANIFEST: tuple[ModelFile, ...] = (
     _tiny("tokenizer.json",
           "929c5252409436dce1b38a75d1abbcb5e132d170d8e324e4e04ed915fa2d22df", 2_128_466),
     _tiny("vocabulary.txt",
+          "ff77588746d3a2595d32ab5b69ffd7b95ce2441ac57533cb66fc3eb575a115cf", 422_309),
+    _base("config.json",
+          "f3bc3821e9fc76a27bae538e11ae5b677dcdd352b4600429ce7951d398569aeb", 2227),
+    _base("model.bin",
+          "2a166925539a16005f14ff328359f9b9adb9dc4fb631bb3b227526862e93e2ef", 145_216_508),
+    _base("tokenizer.json",
+          "929c5252409436dce1b38a75d1abbcb5e132d170d8e324e4e04ed915fa2d22df", 2_128_466),
+    _base("vocabulary.txt",
           "ff77588746d3a2595d32ab5b69ffd7b95ce2441ac57533cb66fc3eb575a115cf", 422_309),
     _voice("en_US-lessac-medium.onnx",
            "5efe09e69902187827af646e1a6e9d269dee769f9877d17b16b1b46eeaaf019f", 63_201_294),

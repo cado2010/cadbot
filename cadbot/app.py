@@ -168,7 +168,11 @@ async def run_app(platform: Platform, config: Config, api_key: str) -> int:
     face.callbacks.on_card_closed = on_card_closed
 
     log.info("loading Whisper %s ...", config.stt.model)
-    stt = WhisperTranscriber(whisper_dir(models_dir), config.stt)
+    stt_dir = whisper_dir(models_dir, config.stt.model)
+    if not (stt_dir / "model.bin").is_file():
+        raise SystemExit(f"Whisper {config.stt.model} isn't downloaded yet: run "
+                         "`uv run python -m cadbot.models ensure`")
+    stt = WhisperTranscriber(stt_dir, config.stt)
     await asyncio.to_thread(stt.load)
     stop_stt = await load_stop_model(models_dir, config)
 
@@ -187,6 +191,8 @@ async def run_app(platform: Platform, config: Config, api_key: str) -> int:
             on_speech_discarded=lambda: None if agent.busy else face.schedule_preset("idle", 0.5),
             on_barge_in=lambda: agent.interrupt("their voice"),
             on_stop_phrase=lambda said: agent.interrupt(f'saying "{said}"'),
+            on_transcribe_start=vision.pause_analysis if vision is not None else lambda: None,
+            on_transcribe_end=vision.resume_analysis if vision is not None else lambda: None,
         ),
         snapshot=vision.snapshot if vision is not None else lambda: None,
         stop_phrases=tuple(config.audio.stop_phrases) if config.audio.stop_phrases_enabled

@@ -146,6 +146,7 @@ class VisionLoop:
         self.gaze_mode: str = "auto"  # "auto", "off" or "track <id>"
         self.on_gaze: Callable[[GazePoint], None] = lambda _p: None
         self.observations_enabled = True
+        self._paused = 0
         self._frame: Frame | None = None
         self._prev_grey: np.ndarray | None = None
         self._last_analysis = -1e9
@@ -209,6 +210,21 @@ class VisionLoop:
         self._last_face_seen = -1e9
         self.on_gaze(None)
 
+    def pause_analysis(self) -> None:
+        """Stop face analysis and observations for now, leaving the CPU to Whisper.
+
+        The preview and the eyes keep their last state; tracks survive the pause because
+        the tracker matches faces before it drops stale tracks.
+        """
+        self._paused += 1
+
+    def resume_analysis(self) -> None:
+        self._paused = max(0, self._paused - 1)
+
+    @property
+    def analysis_paused(self) -> bool:
+        return self._paused > 0
+
     async def step(self) -> bool:
         """Process the newest frame once. Returns True while something is happening."""
         frame = self.reader.latest()
@@ -220,14 +236,15 @@ class VisionLoop:
         moving = self.gate.motion(self._prev_grey, grey)
         self._prev_grey = grey
         new_tracks: list[Track] = []
-        if self.analyzer is not None and (moving or self.tracker.tracks
-                                          or now - self._last_analysis >= 1.0):
+        if self.analyzer is not None and not self.analysis_paused and (
+                moving or self.tracker.tracks or now - self._last_analysis >= 1.0):
             self._last_analysis = now
             faces = await asyncio.to_thread(self.analyzer.analyze, frame.image)
             new_tracks = self._update_tracks(faces, frame, now)
         self._update_gaze(frame, now)
         self.people.expire_unsaved(now)
-        reason = self._observation_reason(grey, now, new_face=bool(new_tracks))
+        reason = (None if self.analysis_paused
+                  else self._observation_reason(grey, now, new_face=bool(new_tracks)))
         if reason:
             self.gate.mark_sent(grey, now)
             self.emit(Observation(self.snapshot(), reason))

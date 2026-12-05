@@ -195,6 +195,42 @@ async def test_same_frame_is_not_processed_twice(people: PeopleRegistry) -> None
     assert analyzer.calls == calls
 
 
+async def test_analysis_pauses_while_whisper_runs_and_the_person_stays_tracked(
+        people: PeopleRegistry) -> None:
+    loop, reader, analyzer, sent, _ = make_loop(people)
+    analyzer.faces = [face(7)]
+    reader.push(frame())
+    await loop.step()
+    track_id = loop.tracker.visible()[0].track_id
+    calls, observations = analyzer.calls, len(sent)
+
+    loop.pause_analysis()
+    for t in (11.0, 12.0, 15.0):  # Whisper takes several seconds on the Pi
+        loop.clock_ref[0] = t  # type: ignore[attr-defined]
+        reader.push(frame(120 if t == 15.0 else 60))  # even a big scene change
+        await loop.step()
+    assert analyzer.calls == calls and len(sent) == observations
+
+    loop.resume_analysis()
+    loop.clock_ref[0] = 16.0  # type: ignore[attr-defined]
+    reader.push(frame(60))
+    await loop.step()
+    assert analyzer.calls == calls + 1
+    assert [t.track_id for t in loop.tracker.visible()] == [track_id]  # same person, no new face
+    assert all(o.reason != "a new face appeared" for o in sent[observations:])
+
+
+def test_pauses_nest() -> None:
+    loop, *_ = make_loop(None)  # type: ignore[arg-type]
+    loop.pause_analysis()
+    loop.pause_analysis()
+    loop.resume_analysis()
+    assert loop.analysis_paused
+    loop.resume_analysis()
+    loop.resume_analysis()  # an extra resume never goes negative
+    assert not loop.analysis_paused
+
+
 # ----------------------------------------------------------------------- cost setting
 
 

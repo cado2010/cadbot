@@ -8,6 +8,12 @@ from contextlib import AbstractAsyncContextManager
 from typing import Any, Protocol
 
 import anthropic
+from httpx2 import Limits  # the HTTP library the Anthropic SDK is built on
+
+KEEPALIVE_S = 120.0
+"""Keep the connection to the API open this long between requests. The SDK's default is
+5 s, so after any pause in the conversation every turn paid for a new TCP + TLS handshake
+(0.5-1 s, and 5 s when Wi-Fi stalled)."""
 
 
 class ClaudeStream(Protocol):
@@ -27,8 +33,11 @@ class AnthropicClient:
     """
 
     def __init__(self, api_key: str, timeout_s: float) -> None:
+        http = anthropic.DefaultAsyncHttpxClient(
+            limits=Limits(max_connections=10, max_keepalive_connections=5,
+                          keepalive_expiry=KEEPALIVE_S))
         self._client = anthropic.AsyncAnthropic(api_key=api_key, max_retries=0,
-                                                timeout=timeout_s)
+                                                timeout=timeout_s, http_client=http)
 
     def stream(self, **params: Any) -> AbstractAsyncContextManager[ClaudeStream]:
         return self._client.beta.messages.stream(**params)
