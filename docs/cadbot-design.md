@@ -904,7 +904,7 @@ Rules for photos:
 - In incognito, photos are held in memory only and discarded after sending, though the sent email itself is a record in Gmail.
 - The same tools cover "take a photo of this receipt and email it to me" or "send Raj a picture of the whiteboard"; the latter needs a spoken "yes" because Raj isn't the one asking.
 
-**Cost and latency** — prompt caching on the system prompt and tools; keep the last \~20 events and let Claude write a running summary of older ones (`update_session_summary`); set a monthly spend limit in the Anthropic Console and log tokens per call. Store the API key in `~/etc/cadbot/secrets.env` (mode 600) on the Pi.
+**Cost and latency** — prompt caching on the system prompt and tools; keep the last \~20 events and let Claude write a running summary of older ones (`update_session_summary`); set a monthly spend limit in the Anthropic Console and log tokens per call. Store the API key in `~/cadbot/.config/secrets.env` (mode 600, ignored by Git) on the Pi.
 
 **When the internet is down**
 
@@ -1083,7 +1083,7 @@ The app above the line is identical on every platform. Only the bottom row is sw
 | `PrivacySwitch` | `is_private()`, `set_led(on)` | Key toggle plus an on-screen indicator | GPIO switch and LED via `gpiozero` | Scripted |
 | `WifiScanner` | `scan() → [(bssid, rssi_dbm, ssid)]` | `netsh wlan show networks mode=bssid` (signal % converted to dBm) | `nmcli -t -f BSSID,SIGNAL,SSID dev wifi list` | Fixture file |
 | `SystemInfo` | CPU temperature and load, model name | `psutil`; temperature may be unavailable (None) | `/sys/class/thermal`, `/proc/device-tree/model` | Constants |
-| `Paths` and secrets | data, config and cache folders; API keys | `%LOCALAPPDATA%\cadbot`; secrets from `.env` or Windows Credential Manager via `keyring` | in the home folder: `~/var/lib/cadbot` (data), `~/var/cache/cadbot`, `~/etc/cadbot` (`config.yaml`, `secrets.env`) | Temporary folder |
+| `Paths` and secrets | data, config and cache folders; API keys | `%LOCALAPPDATA%\cadbot`; secrets from `.env` or Windows Credential Manager via `keyring` | `.config/` in the checkout (`config.yaml`, `secrets.env`); `~/var/lib/cadbot` (data), `~/var/cache/cadbot` | Temporary folder |
 | `Lifecycle` | `notify_ready()`, `watchdog_ping()` | No-op | systemd `sd_notify` | No-op |
 
 **Outside the layer (identical everywhere):** the Claude agent loop and tools, memory files, face detection and matching (OpenCV models), Whisper, Piper, RoboEyes and the face renderer, SQLite and APScheduler, Gmail and Calendar, the Playwright browser, the location lookup APIs and the local web UI. They take hardware only through the interfaces above, and find model and voice files through `Paths`.
@@ -1142,7 +1142,7 @@ Everything needed before the first line of cadbot runs: accounts and keys, the W
 | Google Geolocation + Geocoding API key (optional) | Same project, billing on | Only if you want Wi-Fi location through Google; otherwise use beaconDB and Nominatim (no key) or set the address by hand |
 | Phone notifications (optional) | ntfy (free) or Pushover | For `notify_phone`, error alerts and reminders when nobody is in the room |
 
-Keep every key out of the repo: `.env` on the PC, `~/etc/cadbot/secrets.env` on the Pi.
+Keep every key out of the repo: `.env` on the PC, `~/cadbot/.config/secrets.env` on the Pi (both ignored by Git).
 
 ### 2. Windows development PC
 
@@ -1275,24 +1275,26 @@ A DHCP reservation in the router keeps that address fixed.
    uv sync --extra dev              # installs Python 3.14 and the packages
    ```
    If downloads fail with certificate errors (a network that intercepts TLS), add `--system-certs` to uv commands.
-8. **cadbot's folders.** Everything is kept in your home folder, so no `sudo` is needed:
+8. **cadbot's folders.** All are owned by your user, so no `sudo` is needed:
 
    | Folder | Holds |
    | --- | --- |
-   | `~/etc/cadbot` | `secrets.env` (API key) and, optionally, `config.yaml` |
-   | `~/var/lib/cadbot` | Data: the people database, usage log, location cache, models, logs |
+   | `~/cadbot/.config` | Settings, kept with the code: `config.yaml` and `secrets.env` (API key). Git ignores this folder, so `git pull` never touches it and it is never pushed |
+   | `~/var/lib/cadbot` | Data: the people database, usage log, location cache, models, logs. Kept outside the checkout so a fresh clone or `git clean` can't delete it |
    | `~/var/cache/cadbot` | Cache |
 
-   cadbot creates the data and cache folders itself. Create the settings folder:
+   cadbot creates the data and cache folders itself.
+9. **Settings and API key.** Copy the two sample files from the repo, which have every setting and placeholder, into the settings folder:
    ```bash
-   mkdir -p ~/etc/cadbot
+   cd ~/cadbot
+   mkdir -p .config
+   cp config.example.yaml .config/config.yaml
+   cp .env.example .config/secrets.env
+   chmod 600 .config/secrets.env
+   nano .config/secrets.env         # fill in ANTHROPIC_API_KEY=sk-ant-...
+   nano .config/config.yaml         # optional: location, household wishes, camera costs...
    ```
-9. **Add the API key.** A separate key for the Pi, made in the Claude Console, keeps its spending visible on its own:
-   ```bash
-   nano ~/etc/cadbot/secrets.env    # one line: ANTHROPIC_API_KEY=sk-ant-...
-   chmod 600 ~/etc/cadbot/secrets.env
-   ```
-   Settings go in `config.yaml`: `cp config.example.yaml ~/etc/cadbot/config.yaml` and edit it there. cadbot reads `config.yaml` from the folder it starts in first (`~/cadbot`), then from `~/etc/cadbot/config.yaml`.
+   A separate API key for the Pi, made in the Claude Console, keeps its spending visible on its own. Every setting in `config.yaml` is optional; anything left alone uses the default shown in the file, and its `platforms: pi:` section already has the Pi's own settings. cadbot looks for `config.yaml` in the folder it starts in first, then in `.config/`.
 10. **Download the models (about 600 MB) and run the checks:**
     ```bash
     uv run python -m cadbot.models ensure
@@ -1326,7 +1328,7 @@ A DHCP reservation in the router keeps that address fixed.
 
 1. **Enable interfaces.** `sudo raspi-config` → Interface options → Serial port: login shell **off**, hardware **on** (for the LD2410C on `/dev/serial0`). GPIO needs nothing extra; `gpiozero` uses the `lgpio` backend on the Pi 5.
 2. **Setup script.** `sudo ./deploy/setup-pi.sh` installs system packages and uv, and creates the `cadbot` user, the folders, the systemd service and the update timer. The service must start inside the desktop session (an HDMI screen needs the desktop to rotate it) and set the speakerphone as that user's default.
-3. **Secrets.** `ANTHROPIC_API_KEY` and the other keys go in `~/etc/cadbot/secrets.env` of the user cadbot runs as, readable only by that user.
+3. **Secrets.** `ANTHROPIC_API_KEY` and the other keys go in `.config/secrets.env` in the checkout of the user cadbot runs as, readable only by that user.
 4. **Automatic updates.** `sudo systemctl enable --now cadbot-updater.timer` checks GitHub Releases every 15 minutes and installs new verified versions. Push a version tag to release.
 5. **Web logins.** If `playwright install chromium` isn't supported on the OS version, install `chromium` from apt and point Playwright at it with `executable_path`.
 
@@ -1416,7 +1418,7 @@ pi-assistant/
 
 - **Why no self-hosted runner:** GitHub recommends against self-hosted runners on public repositories, because a pull request can run code on the machine. Pulling releases means no runner, no inbound ports and no GitHub credentials on the Pi.
 - **Control:** updates wait until no one is in view; they can be paused (`sudo systemctl disable cadbot-updater.timer`) or pinned to a version in the config.
-- **Data and secrets stay put:** `~/var/lib/cadbot` (memory, faces, database, models) and `~/etc/cadbot/secrets.env` (API keys) are never touched by updates and never stored in GitHub.
+- **Data and secrets stay put:** `~/var/lib/cadbot` (memory, faces, database, models) and `~/cadbot/.config/` (settings and API keys) are never touched by updates and never stored in GitHub.
 - **Least privilege:** the updater runs as root only to call `install-release.sh`; the app runs as the `cadbot` user.
 
 Paths use `cadbot` from here on; earlier sections that say `pi-assistant` mean the same folders.

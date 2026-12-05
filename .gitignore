@@ -237,7 +237,9 @@ token*.json
 *.pem
 *.key
 
-# Local configuration (copy config.example.yaml to config.yaml)
+# Local configuration (copy config.example.yaml to config.yaml); on the Pi, settings and
+# secrets live in .config/ inside the checkout
+/.config/
 config.yaml
 config.*.yaml
 !config.example.yaml

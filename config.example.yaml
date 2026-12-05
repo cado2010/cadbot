@@ -1,6 +1,7 @@
 # cadbot configuration. Copy to config.yaml (which Git ignores) and edit.
 # Every key is optional: anything left out uses the default shown here.
-# Secrets never go in this file; the API key lives in .env (see .env.example).
+# On the Raspberry Pi, copy it to .config/config.yaml in the cadbot folder instead.
+# Secrets never go in this file; the API key lives in .env (Pi: .config/secrets.env).
 
 audio:
   input_device: null        # part of the mic's name, e.g. "Headset"; null = system default
