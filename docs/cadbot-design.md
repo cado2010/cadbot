@@ -1180,8 +1180,20 @@ A DHCP reservation in the router keeps that address fixed.
 
 **First install, step by step**
 
-1. **Flash the OS** (on Windows). In Raspberry Pi Imager, choose Raspberry Pi OS (64-bit) with desktop. In its settings, set hostname `cadbot`, your user and password, Wi-Fi, SSH (password or your public key) and your time zone.
-2. **Connect the hardware and boot.** Connect the screen (see Face display for the Display-D's wiring), the camera in a blue USB 3 port, and the speakerphone. Use the official 27 W power supply.
+1. **Flash the OS** (on Windows). In Raspberry Pi Imager, choose Raspberry Pi OS (64-bit) with desktop. In its settings, set hostname `cadbot`, your user and password, Wi-Fi, SSH (password or your public key) and your time zone. With these set, the Pi joins Wi-Fi on first boot and no monitor or keyboard is needed: wait two or three minutes after first power-on, then `ssh <user>@cadbot.local` from the PC.
+2. **Connect the hardware and boot.** Use the official 27 W power supply, so the Pi can power the screen, camera and speakerphone over USB.
+
+   | Part | Connect |
+   | --- | --- |
+   | Display-D, video | Its full-size HDMI port ("Display") to the Pi 5's **HDMI0** micro-HDMI port, the one next to the USB-C power socket, with a micro-HDMI to HDMI cable |
+   | Display-D, touch and power | Its USB-C "Touch&Power" port to any Pi USB port, with a USB-A to USB-C cable |
+   | Display-D, other connectors | Leave unused. The 20-pin ribbon connector is an alternative video input, the 4-pin "Touch" header carries the same USB touch by wires, and the PWM/GND pads control brightness by wire. The side buttons (Menu, Left/Up, Right/Down, Return, Power) set brightness and the screen's menu |
+   | Touch Display 2 (instead) | Ribbon cable to the Pi 5's DSI port and power wires to the GPIO pins, as its install guide shows. It uses no HDMI port |
+   | Camera | A blue USB 3 port |
+   | Speakerphone | Any USB port |
+   | Big monitor (optional, for setup) | The Pi's second micro-HDMI port (HDMI1) with a second micro-HDMI to HDMI cable |
+
+   The Pi 5's USB ports carry no video, so a screen that takes video only over USB-C can't be used.
 3. **Update** over SSH:
    ```bash
    sudo apt update && sudo apt full-upgrade -y
@@ -1190,7 +1202,31 @@ A DHCP reservation in the router keeps that address fixed.
    sudo reboot
    ```
    Optional, any time later: copy the system to the USB NVMe drive (Imager or SD Card Copier), set USB boot first with `sudo raspi-config` → Advanced → Boot order, and reboot without the microSD.
-4. **Screen.** Display-D: turn it to portrait in Menu → Preferences → Screen Configuration (right-click the screen → Orientation → Right, or Left; Apply and keep). If taps land in the wrong place, map touch to it in `~/.config/labwc/rc.xml` (see Face display). Touch Display 2: no rotation needed. Either way, check that touch works on the desktop.
+4. **Screen: portrait, resolution and touch.** cadbot draws a 720 × 1280 portrait face and scales it to fit the screen; the Display-D in portrait is 600 × 1024, nearly the same shape, so only thin black bars show at the sides. The Touch Display 2 is natively portrait and needs only step 4d.
+
+   a. **Resolution.** The desktop should come up at 1024 × 600. If it doesn't, add `video=HDMI-A-1:1024x600@60` to the end of the single line in `/boot/firmware/cmdline.txt` (same line, separated by a space), then `sudo reboot`.
+
+   b. **Turn it to portrait.** On the Pi's desktop, open Menu → Preferences → Screen Configuration, right-click the screen, choose Orientation → **Right** (or **Left**, or the other one if the picture ends up upside down on the stand), then Apply and keep. This setting is saved. From SSH, for a quick try that lasts until reboot:
+      ```bash
+      export WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/$(id -u)
+      wlr-randr                                    # lists the outputs, e.g. HDMI-A-1
+      wlr-randr --output HDMI-A-1 --transform 90   # 270 for the other way
+      ```
+
+   c. **Make touch follow the rotation.** Tap near each corner of the screen. If taps land in the wrong place (usually turned 90°), tie the touch device to the screen:
+      ```bash
+      libinput list-devices | grep -A1 -i touch    # note the touch device's exact name
+      nano ~/.config/labwc/rc.xml
+      ```
+      Inside `<labwc_config>` (create the file with `<?xml version="1.0"?><labwc_config></labwc_config>` if it doesn't exist), add:
+      ```xml
+      <touch deviceName="NAME FROM ABOVE" mapToOutput="HDMI-A-1" mouseEmulation="no"/>
+      ```
+      Then log out and back in, or reboot. This also keeps touch on the small screen when a big monitor is connected.
+
+   d. **Check.** The desktop is upright on the 5-inch screen and taps land where you touch. Mount the screen upright on its stand.
+
+   cadbot relies on the desktop for this rotation, so with an HDMI screen it runs inside the desktop session (step 11), not with kmsdrm.
 5. **Camera.** `v4l2-ctl --list-devices` should list the USB camera; `v4l2-ctl --list-formats-ext` should show MJPG 1280×720.
 6. **Audio.** Make the speakerphone the default microphone and speaker:
    ```bash
