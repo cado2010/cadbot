@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -173,8 +174,10 @@ class Listener:
 
     async def _transcribe(self, event: SpeechEnd) -> None:
         started_at, during = self._started_at, self._during_speech
+        heard_at = time.monotonic()
         async with self._stt_lock:  # one transcription at a time, in order
             transcript = await asyncio.to_thread(self.stt.transcribe, event.audio)
+        stt_s = time.monotonic() - heard_at
         if transcript is None:
             log.info("heard speech but no words")
             self.hooks.on_speech_discarded()
@@ -182,4 +185,5 @@ class Listener:
         log.debug("heard: %s", transcript.text)
         await self.bus.put(Utterance(
             text=transcript.text, started_at=started_at, duration_s=event.audio.size / 16_000,
-            language=transcript.language, during_speech=during, snapshot=self.snapshot()))
+            language=transcript.language, during_speech=during, snapshot=self.snapshot(),
+            heard_at=heard_at, stt_s=stt_s))

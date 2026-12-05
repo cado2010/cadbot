@@ -117,6 +117,8 @@ class Agent:
         content = render_event(event, self._take_notes(), place=self.place())
         self.session.add_user(content)
         turn = TurnState()
+        if isinstance(event, Utterance):
+            turn.timing.heard_at, turn.timing.stt_s = event.heard_at, event.stt_s
         task = asyncio.create_task(self._run_turn(turn, content, event))
         self._current = (task, turn)
         try:
@@ -128,6 +130,7 @@ class Agent:
         finally:
             self._current = None
             self._interrupt_source = None
+            _log_timing(turn)
 
     @property
     def busy(self) -> bool:
@@ -254,11 +257,16 @@ class Agent:
             raise failure
 
     async def _stream(self, executor: ToolExecutor) -> Any:
+        timing = executor.ctx.turn.timing
+        timing.mark("request")
         async with self.client.stream(**self.build_params()) as stream:
             async for event in stream:
+                timing.mark("first_event")
                 if event.type == "content_block_stop":
                     block = getattr(event, "content_block", None)
                     if block is not None and block.type == "tool_use":
+                        if block.name == "speak":
+                            timing.mark("speak_call")
                         executor.submit(block)
             return await stream.get_final_message()
 
@@ -296,6 +304,16 @@ class Agent:
         if kind not in (ErrorKind.OFFLINE, ErrorKind.TIMEOUT):
             self.face.set("sad" if kind in NEEDS_OWNER else "confused", 0.6)
         await self.canned.play(key)
+
+
+def _log_timing(turn: TurnState) -> None:
+    """One line per spoken turn: where the time went (Whisper, Claude, Piper)."""
+    voice = next((r.voice_at for r in turn.speech if r.voice_at is not None), None)
+    if voice is not None:
+        turn.timing.mark("voice", voice)
+    line = turn.timing.summary()
+    if line:
+        log.info("%s", line)
 
 
 def _log_text_blocks(message: Any) -> None:

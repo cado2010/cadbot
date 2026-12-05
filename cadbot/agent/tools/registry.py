@@ -11,6 +11,8 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Literal
 
+from cadbot.timing import TurnTiming
+
 if TYPE_CHECKING:
     from cadbot.actuators.speech import SpeechOutput, SpeechResult
     from cadbot.config import AgentConfig
@@ -51,6 +53,7 @@ class TurnState:
     speech: list[SpeechResult] = field(default_factory=list)
     completed_tools: list[str] = field(default_factory=list)
     cancelled_tools: list[str] = field(default_factory=list)
+    timing: TurnTiming = field(default_factory=TurnTiming)
 
 
 @dataclass

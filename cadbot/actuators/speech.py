@@ -48,6 +48,8 @@ class SpeechResult:
     spoken: list[str] = field(default_factory=list)
     unspoken: list[str] = field(default_factory=list)
     interrupted: bool = False
+    voice_at: float | None = None
+    """time.monotonic() when the first sentence started playing; for the timing log."""
 
     @property
     def spoken_text(self) -> str:
@@ -117,6 +119,8 @@ class SpeechOutput:
                 if i + 1 < len(sentences):
                     pending = asyncio.create_task(
                         asyncio.to_thread(self.tts.synthesize, sentences[i + 1], lang))
+                if result.voice_at is None and not self._interrupted:
+                    result.voice_at = time.monotonic()
                 if self._interrupted or not await self.audio_out.play(audio, rate):
                     break
                 result.spoken.append(sentence)

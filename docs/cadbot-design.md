@@ -1320,6 +1320,17 @@ A DHCP reservation in the router keeps that address fixed.
 
 **What to expect on the first run**
 
+- **Speed.** The Pi is slower than the PC, mostly in Whisper. With `-v`, every spoken turn logs one line showing where the time went, for example `timing: whisper 1.9s · to Claude 0.0s · first reply 2.1s · speak 3.0s · voice 0.6s = 5.5s from end of speech to cadbot's voice`:
+
+  | Part | What it measures | If it's slow |
+  | --- | --- | --- |
+  | whisper | Turning the speech into words on the Pi | `stt.model: base.en`, faster but less accurate |
+  | to Claude | Waiting before the request is sent | Should be about 0 |
+  | first reply | Until Claude starts answering (network plus thinking) | `agent.effort: low` is already the fastest; check the Wi-Fi |
+  | speak | Until Claude has finished writing the speak call | Shorter replies help |
+  | voice | Piper making the first sentence | Short first sentences start sooner |
+
+  Before all of that, cadbot waits `audio.end_silence_ms` (700 ms) of silence to know you've finished; lower it to answer sooner, at the risk of cutting people off mid-pause.
 - The Pi platform code (camera, audio, display, Wi-Fi scan) was written before the hardware arrived. Step 11's hardware tests are its first real run, so expect small fixes.
 - The presence sensor and privacy switch aren't used by the app yet, so leaving them unwired doesn't crash it; their hardware tests may fail until they are wired.
 - cadbot assumes the speakerphone cancels its own voice and keeps listening while it talks. If it hears itself, set `headphones: false` under `audio:` in `config.yaml` to turn on half-duplex.

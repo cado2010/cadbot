@@ -36,6 +36,10 @@ class Utterance:
     during_speech: bool = False
     """True if the person spoke while cadbot was talking (needs echo cancellation)."""
     snapshot: Snapshot | None = None
+    heard_at: float | None = None
+    """time.monotonic() when the speech ended; for the timing log only."""
+    stt_s: float = 0.0
+    """Seconds Whisper took; for the timing log only."""
 
 
 @dataclass(frozen=True)
